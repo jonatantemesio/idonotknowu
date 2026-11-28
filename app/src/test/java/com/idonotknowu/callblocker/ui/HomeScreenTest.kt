@@ -1,6 +1,7 @@
 package com.idonotknowu.callblocker.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -46,5 +47,24 @@ class HomeScreenTest {
     @Test fun showsDeveloperFooter() {
         rule.setContent { AppTheme { HomeScreen(false, 0, {}, {}) } }
         rule.onNodeWithText("Desenvolvido por Jonatan Temesio").assertIsDisplayed()
+    }
+
+    @Test fun showsRepeatBypassToggleAndInvokesCallback() {
+        var toggledTo: Boolean? = null
+        rule.setContent {
+            AppTheme {
+                HomeScreen(
+                    active = true,
+                    blockedCount = 0,
+                    onToggle = {},
+                    onShowBlocked = {},
+                    repeatBypassEnabled = true,
+                    onToggleRepeatBypass = { toggledTo = it },
+                )
+            }
+        }
+        rule.onNodeWithText("Chamadas repetidas").assertIsDisplayed()
+        rule.onNode(isToggleable()).performClick()
+        assertEquals(false, toggledTo)
     }
 }

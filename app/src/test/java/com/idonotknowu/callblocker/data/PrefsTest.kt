@@ -20,4 +20,12 @@ class PrefsTest {
         Prefs.setEnabled(context, false)
         assertFalse(Prefs.isEnabled(context))
     }
+
+    @Test fun repeatBypassEnabledByDefaultAndPersists() {
+        assertTrue(Prefs.isRepeatBypassEnabled(context))
+        Prefs.setRepeatBypassEnabled(context, false)
+        assertFalse(Prefs.isRepeatBypassEnabled(context))
+        Prefs.setRepeatBypassEnabled(context, true)
+        assertTrue(Prefs.isRepeatBypassEnabled(context))
+    }
 }

@@ -5,12 +5,12 @@ import android.content.pm.PackageManager
 import android.telecom.Call
 import android.telecom.CallScreeningService
 import com.idonotknowu.callblocker.data.AppDatabase
-import com.idonotknowu.callblocker.data.BlockedCall
 import com.idonotknowu.callblocker.data.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 
 class CallBlockerService : CallScreeningService() {
 
@@ -22,37 +22,49 @@ class CallBlockerService : CallScreeningService() {
             return
         }
 
-        val number = details.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() }
+        val enabled = Prefs.isEnabled(this)
         val canReadContacts =
             checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-
-        val shouldBlock = BlockPolicy.shouldBlock(
-            enabled = Prefs.isEnabled(this),
-            canReadContacts = canReadContacts,
-            number = number,
-            isInContacts = { ContactChecker.isInContacts(this, it) },
-        )
-
-        if (!shouldBlock) {
+        if (!enabled || !canReadContacts) {
             respondToCall(details, CallResponse.Builder().build())
             return
         }
 
-        respondToCall(
-            details,
-            CallResponse.Builder()
-                .setDisallowCall(true)
-                .setRejectCall(true)
-                .setSkipNotification(true)
-                .setSkipCallLog(true)
-                .build(),
+        val number = details.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() }
+        val repeatBypassEnabled = Prefs.isRepeatBypassEnabled(this)
+        val db = AppDatabase.get(applicationContext)
+        val screener = CallScreener(
+            blockedCallDao = db.blockedCallDao(),
+            temporaryAllowedDao = db.temporaryAllowedDao(),
+            mutex = screeningMutex,
         )
 
-        val db = AppDatabase.get(applicationContext)
         scope.launch {
-            db.blockedCallDao().insert(
-                BlockedCall(number = number ?: "Desconhecido", timestamp = System.currentTimeMillis()),
-            )
+            val shouldBlock = runCatching {
+                screener.screen(
+                    enabled = enabled,
+                    canReadContacts = canReadContacts,
+                    repeatBypassEnabled = repeatBypassEnabled,
+                    number = number,
+                    isInContacts = { ContactChecker.isInContacts(this@CallBlockerService, it) },
+                )
+            }.getOrElse { false }
+
+            val response = if (shouldBlock) {
+                CallResponse.Builder()
+                    .setDisallowCall(true)
+                    .setRejectCall(true)
+                    .setSkipNotification(true)
+                    .setSkipCallLog(true)
+                    .build()
+            } else {
+                CallResponse.Builder().build()
+            }
+            respondToCall(details, response)
         }
+    }
+
+    companion object {
+        private val screeningMutex = Mutex()
     }
 }

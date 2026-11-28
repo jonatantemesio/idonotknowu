@@ -21,11 +21,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.idonotknowu.callblocker.data.BlockedCall
+import com.idonotknowu.callblocker.data.TemporaryAllowed
 import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun BlockedListScreen(calls: List<BlockedCall>, onBack: () -> Unit) {
+fun BlockedListScreen(
+    calls: List<BlockedCall>,
+    onBack: () -> Unit,
+    temporaryAllowed: List<TemporaryAllowed> = emptyList(),
+    onRevokeTemporaryAllowed: (String) -> Unit = {},
+) {
     BackHandler(onBack = onBack)
     val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
 
@@ -56,7 +62,7 @@ fun BlockedListScreen(calls: List<BlockedCall>, onBack: () -> Unit) {
             )
         }
 
-        if (calls.isEmpty()) {
+        if (calls.isEmpty() && temporaryAllowed.isEmpty()) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(bottom = 96.dp),
                 verticalArrangement = Arrangement.Center,
@@ -73,6 +79,56 @@ fun BlockedListScreen(calls: List<BlockedCall>, onBack: () -> Unit) {
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (temporaryAllowed.isNotEmpty()) {
+                    item(key = "temp_allowed_header") {
+                        Text(
+                            "Liberados por 24h",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
+                    items(temporaryAllowed, key = { "temp_${it.normalizedNumber}" }) { entry ->
+                        Surface(
+                            shape = CardShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        entry.number,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                    )
+                                    Text(
+                                        "Liberado até ${format.format(Date(entry.expiresAt))}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                TextButton(onClick = { onRevokeTemporaryAllowed(entry.normalizedNumber) }) {
+                                    Text("Bloquear")
+                                }
+                            }
+                        }
+                    }
+                    if (calls.isNotEmpty()) {
+                        item(key = "blocked_header") {
+                            Text(
+                                "Histórico de bloqueios",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                            )
+                        }
+                    }
+                }
                 items(calls, key = { it.id }) { call ->
                     Surface(
                         shape = CardShape,
