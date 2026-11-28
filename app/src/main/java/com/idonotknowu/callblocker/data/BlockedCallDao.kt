@@ -12,4 +12,10 @@ interface BlockedCallDao {
 
     @Query("SELECT * FROM blocked_calls ORDER BY timestamp DESC")
     fun observeAll(): Flow<List<BlockedCall>>
+
+    @Query(
+        "SELECT COUNT(*) FROM blocked_calls " +
+            "WHERE normalizedNumber = :normalizedNumber AND timestamp >= :since",
+    )
+    suspend fun countSince(normalizedNumber: String, since: Long): Int
 }

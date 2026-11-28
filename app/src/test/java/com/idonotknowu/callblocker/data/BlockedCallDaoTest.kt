@@ -46,4 +46,15 @@ class BlockedCallDaoTest {
         dao.insert(BlockedCall(number = "Desconhecido", timestamp = 2))
         assertEquals(2, dao.observeAll().first().size)
     }
+
+    @Test fun countsRecentCallsByNormalizedNumberSinceTimestamp() = runBlocking {
+        dao.insert(BlockedCall(number = "+55 (11) 99999-0000", timestamp = 1_000))
+        dao.insert(BlockedCall(number = "+5511999990000", timestamp = 5_000))
+        dao.insert(BlockedCall(number = "55 11 99999 0000", timestamp = 9_000))
+        dao.insert(BlockedCall(number = "11888880000", timestamp = 9_500))
+
+        assertEquals(2, dao.countSince("5511999990000", since = 5_000))
+        assertEquals(3, dao.countSince("5511999990000", since = 1_000))
+        assertEquals(1, dao.countSince("11888880000", since = 1_000))
+    }
 }

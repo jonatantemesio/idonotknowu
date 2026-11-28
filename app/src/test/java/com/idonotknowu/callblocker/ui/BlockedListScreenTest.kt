@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.idonotknowu.callblocker.data.BlockedCall
+import com.idonotknowu.callblocker.data.TemporaryAllowed
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -43,5 +44,31 @@ class BlockedListScreenTest {
         rule.setContent { AppTheme { BlockedListScreen(emptyList(), { backs++ }) } }
         rule.onNodeWithText("‹ Voltar").performClick()
         assertEquals(1, backs)
+    }
+
+    @Test fun showsTemporarilyAllowedAndRevokesOnClick() {
+        var revoked: String? = null
+        val allowed = listOf(
+            TemporaryAllowed(
+                normalizedNumber = "11988887777",
+                number = "+55 11 98888-7777",
+                allowedAt = 1_000,
+                expiresAt = 86_401_000,
+            ),
+        )
+        rule.setContent {
+            AppTheme {
+                BlockedListScreen(
+                    calls = emptyList(),
+                    onBack = {},
+                    temporaryAllowed = allowed,
+                    onRevokeTemporaryAllowed = { revoked = it },
+                )
+            }
+        }
+        rule.onNodeWithText("Liberados por 24h").assertIsDisplayed()
+        rule.onNodeWithText("+55 11 98888-7777").assertIsDisplayed()
+        rule.onNodeWithText("Bloquear").performClick()
+        assertEquals("11988887777", revoked)
     }
 }
